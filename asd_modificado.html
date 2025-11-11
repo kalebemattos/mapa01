@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="
+    default-src 'self'; 
+    style-src 'self' 'unsafe-inline' https://unpkg.com; 
+    font-src 'self' data:; 
+    connect-src 'self' https://unpkg.com; 
+    img-src 'self' data: https://unpkg.com;
+    script-src 'self' 'unsafe-inline' https://unpkg.com;
+">
 <title>Mapa Estratégico de Lideranças RJ</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
 <style>
@@ -1037,4 +1044,5 @@ function initializeMapAndApp() {
 </script>
 
 </body>
+
 </html>

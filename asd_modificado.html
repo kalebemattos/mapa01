@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Mapa Estratégico de Lideranças RJ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #ffeeee;
+  }
+
+  /* layout: mapa + painel lateral fixo */
+  #map {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 360px; /* space for sidebar */
+    bottom: 0;
+    background: #e8f2ff;
+  }
+
+  .sidebar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 360px;
+    height: 100%;
+    background: #ffffff;
+    box-shadow: -4px 0 12px rgba(0,0,0,0.12);
+    padding: 18px;
+    overflow-y: auto; /* Garante a rolagem independente */
+    z-index: 2000;
+  }
+  
+  /* Aprimoramento: Faz a barra de rolagem aparecer apenas no hover (Chrome/Edge/Safari) */
+  .sidebar::-webkit-scrollbar {
+    width: 8px; /* Largura da barra */
+  }
+  .sidebar::-webkit-scrollbar-thumb {
+    background-color: transparent; /* Oculta a "bolinha" (thumb) por padrão */
+    border-radius: 4px;
+  }
+  .sidebar:hover::-webkit-scrollbar-thumb {
+    background-color: #ccc; /* Mostra a "bolinha" no hover */
+  }
+  /* Fim do aprimoramento */
+
+  /* 1. New Title Style */
+  .sidebar h2 {
+    margin: 0 0 30px 0;
+    font-size: 20px;
+    color: #003366;
+  }
+
+  /* 2. City Card/Panel Styles */
+  .city-card {
+    background: #e8f9ff;
+    border: 1px solid #e0e7ee;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+  }
+  
+  .subtitle {
+      font-size: 14px;
+      color: #000000;
+      margin-bottom: 15px;
+      padding: 0 4px;
+  }
+
+  /* 3. Deputado List */
+  .deputado-list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0 0;
+    font-size: 14px;
+    border-top: 1px solid #e0e7ee;
+    padding-top: 8px;
+  }
+
+  .deputado-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    margin-bottom: 3px;
+    border-radius: 4px;
+    transition: background-color 0.15s ease;
+  }
+
+  .deputado-list li:nth-child(even) {
+      background: #f4f8fc;
+  }
+
+  .deputado-list .name {
+    font-weight: bold;
+    color: #003366;
+    flex-grow: 1;
+  }
+
+  .deputado-list .votes {
+    font-weight: 600;
+    color: #d73027; /* Cor de destaque para os votos */
+  }
+
+  .city-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0047ab;
+    margin-bottom: 4px;
+  }
+
+  .votos {
+    font-size: 14px;
+    color: #555;
+    margin-bottom: 8px;
+    border-bottom: 1px dashed #ccc;
+    padding-bottom: 6px;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: #000000;
+    margin-top: 10px;
+    border-top: 1px dashed #ccc;
+    padding-top: 6px;
+  }
+
+  /* 4. Region Selector */
+  .region-selector h3 {
+    font-size: 15px;
+    color: #003366;
+    margin: 0 0 8px 0;
+    padding: 0 4px;
+  }
+  .region-selector select {
+    width: 100%;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    margin-bottom: 15px;
+    box-sizing: border-box;
+  }
+  
+  /* 5. Map Title Overlay */
+  .map-title-overlay {
+      position: absolute;
+      top: 20px;
+      left: 600px;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 10px 15px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      z-index: 1000;
+  }
+
+  .map-title-overlay h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #003366;
+      font-weight: 700;
+  }
+
+  /* 6. Leaflet Overrides (Legend) */
+  #fixed-legend-container {
+      position: absolute;
+      bottom: 10px;
+      right: 1650px; /* Ajuste para não colidir com o sidebar */
+      z-index: 1000;
+  }
+
+  .legend {
+    line-height: 18px;
+    color: #555;
+    background: white;
+    padding: 6px 10px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    font-size: 13px;
+    min-width: 150px;
+  }
+  .legend i {
+    width: 18px;
+    height: 18px;
+    float: left;
+    margin-right: 8px;
+    opacity: 0.8;
+  }
+
+  /* 7. City Labels */
+  .city-label {
+    position: absolute;
+    top: -12px;
+    left: 0;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(0, 0, 0, 0.5); /* Azul escuro com opacidade */
+    text-shadow: 0 0 3px #00000000, 0 0 3px #00000000;
+    pointer-events: none; /* Não deve bloquear o clique no polígono */
+    text-align: center;
+    width: 120px;
+    line-height: 1;
+    opacity: 0.5;
+    transition: opacity 0.3s ease;
+  }
+
+  .city-label.highlight {
+      opacity: 1 !important;
+      color: #003366;
+  }
+
+  .city-tooltip {
+      font-size: 14px;
+  }
+  
+  /* 8. Estilo customizado para o popup de bairro */
+  .leaflet-popup.bairro-popup .leaflet-popup-content-wrapper {
+      padding: 10px;
+      border-radius: 8px;
+  }
+
+  /* 9. Logo */
+  .logo-container {
+    position: absolute;
+    bottom: 900px;
+    left: 20px;
+    z-index: 1000;
+  }
+  .logo-container img {
+    max-width: 150px;
+    height: auto;
+  }
+
+  /* 10. Estilo para a tela de bloqueio */
+  #blocker {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #f2f6fb;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    color: #003366;
+  }
+  #blocker p {
+      font-size: 16px;
+      color: #888;
+      margin-top: 10px;
+  }
+  
+  /* ESTILOS DE MINIMIZAR RESTAURADOS */
+  .collapsible-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+  }
+  .collapsible-header h3 {
+      margin: 0;
+  }
+  .collapse-btn {
+      background: #0047ab;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1;
+  }
+  .content-hidden {
+      display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="blocker">
+    Aguardando login...
+    <p>Por favor, insira as credenciais quando solicitado.</p>
+</div>
+
+<div id="content-wrapper" style="display:none; height:100%; width:100%;"> 
+
+  <div id="map"></div>
+  
+  <div class="map-title-overlay">
+    <h1>MAPA ESTRATÉGICO DE LIDERANÇAS</h1>
+  </div>
+  
+  <div class="sidebar">
+    <div class="subtitle" style="margin-top: 0;">Passe o mouse sobre um município no mapa para ver os 5 mais votados (2022).</div>
+  
+    <div class="region-selector">
+      <h3>Filtrar por Região</h3>
+      <select id="regionSelect">
+        <option value="all">Mapa completo</option>
+        <option value="metropolitana">Metropolitana</option>
+        <option value="baixadasLitoraneas">Baixadas Litorâneas</option>
+        <option value="norteFluminense">Norte Fluminense</option>
+        <option value="noroesteFluminense">Noroeste Fluminense</option>
+        <option value="serrana">Serrana</option>
+        <option value="centroSulFluminense">Centro-Sul Fluminense</option>
+        <option value="medioParaiba">Médio Paraíba</option>
+        <option value="costaVerde">Costa Verde</option>
+      </select>
+    </div>
+    <div id="liderancas-container" class="city-card">
+        <div class="collapsible-header">
+            <h3 style="margin-bottom:0;">Lideranças Locais</h3>
+            <button class="collapse-btn" data-target="liderancas-content" data-state="expanded">Minimizar</button>
+        </div>
+        <div id="liderancas-content">
+            <div id="liderancas-list"></div>
+            <div style="margin-top:10px;">
+                <input id="lideranca-nome" type="text" placeholder="Nome" style="width:100%;margin-bottom:6px;padding:6px;">
+                <input id="lideranca-contato" type="text" placeholder="Contato" style="width:100%;margin-bottom:6px;padding:6px;">
+                <label for="lideranca-foto-file" style="display:block; font-size:12px; color:#555; margin-bottom: 4px;">Foto da Liderança (opcional):</label>
+                <input id="lideranca-foto-file" type="file" accept="image/*" style="width:100%;margin-bottom:6px;padding:6px;border:1px solid #ccc;border-radius:4px;">
+                <button id="add-lideranca" style="width:100%;padding:8px;background:#0047ab;color:white;border:none;border-radius:6px;">Adicionar Liderança</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="observacoes-container" class="city-card">
+        <div class="collapsible-header">
+            <h3 style="margin-bottom:0;">Observações (Notas)</h3>
+            <button class="collapse-btn" data-target="observacoes-content" data-state="expanded">Minimizar</button>
+        </div>
+        <div id="observacoes-content">
+            <div id="observacoes-list" style="margin-bottom: 10px;">
+                <p style="font-size:13px;color:#666;">Selecione um município para ver as observações.</p>
+            </div>
+            <div style="margin-top:10px;">
+                <textarea id="new-observacao-text" placeholder="Adicionar nova observação..." style="width:100%;min-height:50px;padding:6px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;"></textarea>
+                <button id="add-observacao" style="width:100%;padding:8px;background:#189918;color:white;border:none;border-radius:6px;margin-top:6px;">Adicionar Observação</button>
+            </div>
+        </div>
+    </div>
+  
+    <div style="margin-bottom: 12px; margin-top: 12px; padding: 0 4px; display: flex; align-items: center; justify-content: space-between;">
+        <h3 style="font-size: 15px; color: #003366; margin: 0;">Exibir Top 5 Deputados</h3>
+        <button id="toggle-deputados" style="padding: 6px 10px; background: #0047ab; color: white; border: none; border-radius: 6px; cursor: pointer;">Desligar</button>
+    </div>
+  
+    <div id="city-info" class="city-card">
+      <div class="city-name">Passe o mouse no mapa</div>
+      <div class="votos">Votos válidos: —</div>
+      <ul class="deputado-list">
+        </ul>
+      <div class="hint">Os valores apresentados são os votos nominais por município.</div>
+    </div>
+  
+    <div id="export-container" class="city-card" style="margin-top: 15px;">
+        <h3 style="margin-bottom:8px;">Exportar Dados</h3>
+        <button id="export-data-btn" style="width:100%;padding:8px;background:#003366;color:white;border:none;border-radius:6px;">Exportar Lideranças e Observações (CSV)</button>
+    </div>
+  
+  
+  </div>
+  
+  <div class="logo-container">
+    <img src="LOGO-LEO.png" alt="Logo">
+  </div>
+  
+  <div id="fixed-legend-container">
+      <div class="legend" id="legend-control">
+        <strong>Votos válidos</strong><br>
+      </div>
+  </div>
+
+</div> <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="auth.js"></script> 
+<script src="data.js"></script>
+<script src="votosBairro.js"></script> <script>
+// =================================================================
+// 1. VARIÁVEIS GLOBAIS (Inicializadas a null para evitar erros de referência)
+// =================================================================
+let map = null;
+let deputadosVisible = true;
+let cidadeSelecionada = null;
+let layerSelecionada = null;
+let layerRJ = null;
+const cityNameEl = document.querySelector('.city-name');
+const votosEl = document.querySelector('.votos');
+const deputadoListEl = document.querySelector('.deputado-list');
+const cityInfoEl = document.getElementById('city-info');
+const toggleBtn = document.getElementById('toggle-deputados');
+
+
+// =================================================================
+// 2. FUNÇÕES UTILITÁRIAS (Não dependem do mapa)
+// =================================================================
+function getColor(votos) {
+  return votos > 500000 ? '#d73027' :
+         votos > 200000 ? '#fc8d59' :
+         votos > 100000 ? '#fee08b' :
+         votos > 50000  ? '#91cf60' :
+         votos > 10000  ? '#4575b4' :
+                           '#cce5ff';
+}
+function fmt(n) {
+  return (n === undefined || n === null) ? '—' : n.toLocaleString('pt-BR');
+}
+
+// =================================================================
+// FUNÇÃO CORRIGIDA: Gera a tabela de votos por bairro no popup
+// Agora padroniza o nome da cidade para evitar erros de chave (capitalização/acento)
+// =================================================================
+function createBairroTable(cityName) {
+    // 1. VERIFICAÇÃO INICIAL: O objeto de dados foi carregado?
+    if (typeof votosBairro === 'undefined') {
+        return `<p style="text-align:center;">Erro: A variável 'votosBairro' não foi carregada. Verifique se o arquivo votosBairro.js está no diretório correto e livre de erros de sintaxe (como codificação errada).</p>`;
+    }
+
+    // 2. NORMALIZAÇÃO DA CHAVE: Converte o nome da cidade para MAIÚSCULAS
+    const normalizedCityName = cityName.toUpperCase();
+
+    // 3. BUSCA NO OBJETO usando a chave padronizada
+    const data = votosBairro[normalizedCityName];
+
+    if (!data || data.length === 0) {
+        return `<p style="text-align:center;">Não há dados de voto por bairro para <b>${cityName}</b>.<br><small style="color:#0047ab;">Verifique se a chave ${normalizedCityName} existe e está em maiúsculas no seu votosBairro.js.</small></p>`;
+    }
+
+    let totalVotos = 0;
+    data.forEach(item => { totalVotos += item.votos; });
+    
+    // Ordena por votos em ordem decrescente
+    data.sort((a, b) => b.votos - a.votos);
+
+    let tableHtml = `<div style="max-height: 300px; overflow-y: auto;">
+        <h4 style="margin: 0 0 10px 0; color: #003366; text-align: center;">Votos Válidos por Bairro (${cityName})</h4>
+        <table style="width:100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f6fb;">
+                    <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Bairro</th>
+                    <th style="padding: 6px; border: 1px solid #ddd; text-align: right;">Votos</th>
+                    <th style="padding: 6px; border: 1px solid #ddd; text-align: right;">%</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+    data.forEach(item => {
+        const percent = ((item.votos / totalVotos) * 100).toFixed(1);
+        tableHtml += `
+            <tr>
+                <td style="padding: 6px; border: 1px solid #eee; white-space: nowrap;">${item.bairro}</td>
+                <td style="padding: 6px; border: 1px solid #eee; text-align: right;">${fmt(item.votos)}</td>
+                <td style="padding: 6px; border: 1px solid #eee; text-align: right; font-weight: bold;">${percent}%</td>
+            </tr>`;
+    });
+
+    tableHtml += `
+            </tbody>
+            <tfoot>
+                <tr style="background-color: #e8f9ff; font-weight: bold;">
+                    <td style="padding: 6px; border: 1px solid #ddd;">TOTAL</td>
+                    <td style="padding: 6px; border: 1px solid #ddd; text-align: right;">${fmt(totalVotos)}</td>
+                    <td style="padding: 6px; border: 1px solid #ddd; text-align: right;">100.0%</td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>`;
+    return tableHtml;
+}
+// =================================================================
+// FIM DA FUNÇÃO CORRIGIDA
+// =================================================================
+
+function _updateSidebarDeputies(cityName, votos) {
+  const top5 = deputadosByCity[cityName];
+  cityNameEl.textContent = cityName;
+  votosEl.textContent = 'Votos válidos: ' + fmt(votos);
+
+  deputadoListEl.innerHTML = '';
+  if (!top5 || top5.length === 0) {
+    const li = document.createElement('li');
+    li.style.background = '#fff7f0';
+    li.textContent = 'Sem dados de deputados para esta cidade.';
+    deputadoListEl.appendChild(li);
+    return;
+  }
+
+  top5.forEach((d, idx) => {
+    const li = document.createElement('li');
+    if (idx === 0) li.style.background = '#eaf6ff';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'name';
+    nameSpan.textContent = (idx+1) + '. ' + d.name;
+
+    const votesSpan = document.createElement('span');
+    votesSpan.className = 'votes';
+    votesSpan.textContent = fmt(d.votes);
+
+    li.appendChild(nameSpan);
+    li.appendChild(votesSpan);
+    deputadoListEl.appendChild(li);
+  });
+}
+function restoreSidebarDefault() {
+  cidadeSelecionada = null;
+  cityNameEl.textContent = 'Passe o mouse no mapa';
+  votosEl.textContent = 'Votos válidos: —';
+  deputadoListEl.innerHTML = '';
+  const hintLi = document.createElement('li');
+  hintLi.textContent = 'Passe o mouse sobre um município para ver os 5 deputados mais votados (2022).';
+  hintLi.style.background = '#fff';
+  hintLi.style.color = '#666';
+  hintLi.style.fontSize = '13px';
+  deputadoListEl.appendChild(hintLi);
+  
+  if (typeof renderLiderancas === 'function') renderLiderancas(null);
+  if (typeof renderObservacoes === 'function') renderObservacoes(null);
+
+  // Reseta o estilo de todas as camadas do mapa, SE O MAPA ESTIVER INICIALIZADO
+  if (layerRJ) layerRJ.eachLayer(l => layerRJ.resetStyle(l));
+}
+function updateSidebar(cityName, votos) {
+  if (deputadosVisible) {
+      _updateSidebarDeputies(cityName, votos);
+      cityInfoEl.style.display = 'block';
+  } else {
+      cityNameEl.textContent = cityName;
+      votosEl.textContent = 'Votos válidos: ' + fmt(votos);
+      cityInfoEl.style.display = 'none';
+  }
+
+  renderLiderancas(cityName);
+  renderObservacoes(cityName);
+}
+// Outras funções utilitárias (Lideranças, Observações, Exportar)
+function salvarLiderancas(city, data) { localStorage.setItem('liderancas_' + city, JSON.stringify(data)); }
+function carregarLiderancas(city) {
+  if (!city) return [];
+  const raw = localStorage.getItem('liderancas_' + city);
+  return raw ? JSON.parse(raw) : [];
+}
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        if (!file) { resolve(null); return; }
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+    });
+}
+function renderLiderancas(city) {
+  const list = document.getElementById('liderancas-list');
+  if (!list) return;
+  list.innerHTML = '';
+  document.getElementById('lideranca-nome').disabled = !city;
+  document.getElementById('lideranca-contato').disabled = !city;
+  document.getElementById('lideranca-foto-file').disabled = !city; 
+  document.getElementById('add-lideranca').disabled = !city;
+
+  if (!city) {
+      list.innerHTML = '<p style="font-size:13px;color:#666;">Selecione um município para visualizar e adicionar lideranças.</p>';
+      return;
+  }
+  const liderancas = carregarLiderancas(city);
+  if (liderancas.length === 0) {
+      list.innerHTML = '<p style="font-size:13px;color:#666;">Nenhuma liderança cadastrada.</p>';
+      return;
+  }
+  liderancas.forEach((l, i) => {
+    const div = document.createElement('div');
+    div.style.display = 'flex';
+    div.style.justifyContent = 'space-between';
+    div.style.alignItems = 'center';
+    div.style.background = '#f7fbff';
+    div.style.padding = '6px 8px';
+    div.style.borderRadius = '6px';
+    div.style.marginBottom = '4px';
+    
+    const photoHtml = l.fotoBase64 ? 
+                      `<img src="${l.fotoBase64}" alt="Foto de ${l.nome}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; margin-right: 10px; border: 1px solid #ccc;">` : 
+                      `<div style="width: 40px; height: 40px; border-radius: 50%; background: #ddd; display: flex; align-items: center; justify-content: center; margin-right: 10px; color: #666; font-size: 10px;">👤</div>`;
+    
+    div.innerHTML = `
+        <div style="display:flex; align-items: center; flex-grow: 1;">
+            ${photoHtml}
+            <span><strong>${l.nome}</strong><br><small>${l.contato}</small></span>
+        </div>
+        <button data-idx="${i}" style="background:none;border:none;color:#c00;font-size:16px;cursor:pointer;">🗑️</button>
+    `;
+    
+    div.querySelector('button').addEventListener('click', () => {
+      const data = carregarLiderancas(city);
+      data.splice(i, 1);
+      salvarLiderancas(city, data);
+      renderLiderancas(city);
+    });
+    list.appendChild(div);
+  });
+}
+function salvarObservacoes(city, data) { localStorage.setItem('observacoes_blocks_' + city, JSON.stringify(data)); }
+function carregarObservacoes(city) {
+  if (!city) return [];
+  const raw = localStorage.getItem('observacoes_blocks_' + city);
+  return raw ? JSON.parse(raw) : [];
+}
+function renderObservacoes(city) {
+    const listEl = document.getElementById('observacoes-list');
+    const addBtn = document.getElementById('add-observacao');
+    const textarea = document.getElementById('new-observacao-text');
+
+    listEl.innerHTML = '';
+    
+    if (!city) {
+        listEl.innerHTML = '<p style="font-size:13px;color:#666;">Selecione um município para ver as observações.</p>';
+        addBtn.disabled = true;
+        textarea.disabled = true;
+        textarea.placeholder = "Selecione um município primeiro.";
+        return;
+    }
+    
+    addBtn.disabled = false;
+    textarea.disabled = false;
+    textarea.placeholder = "Adicionar nova observação...";
+
+    const observacoes = carregarObservacoes(city);
+    
+    if (observacoes.length === 0) {
+        listEl.innerHTML = '<p style="font-size:13px;color:#666;">Nenhuma observação cadastrada para ' + city + '.</p>';
+        return;
+    }
+
+    observacoes.forEach((obs, i) => {
+        const div = document.createElement('div');
+        div.style.marginBottom = '8px';
+        div.style.padding = '8px';
+        div.style.borderLeft = '4px solid #0047ab';
+        div.style.background = '#f2f6fb';
+        div.style.borderRadius = '4px';
+        div.style.display = 'flex';
+        div.style.justifyContent = 'space-between';
+        div.style.alignItems = 'flex-start';
+
+        const textSpan = document.createElement('span');
+        textSpan.style.whiteSpace = 'pre-wrap';
+        textSpan.style.flexGrow = 1;
+        textSpan.style.marginRight = '10px';
+        textSpan.textContent = obs.text;
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'x';
+        deleteBtn.style.background = '#c00';
+        deleteBtn.style.color = 'white';
+        deleteBtn.style.border = 'none';
+        deleteBtn.style.borderRadius = '4px';
+        deleteBtn.style.padding = '2px 6px';
+        deleteBtn.style.cursor = 'pointer';
+        deleteBtn.title = 'Remover Observação';
+        
+        deleteBtn.addEventListener('click', () => {
+            const data = carregarObservacoes(city);
+            data.splice(i, 1);
+            salvarObservacoes(city, data);
+            renderObservacoes(city);
+        });
+        
+        div.appendChild(textSpan);
+        div.appendChild(deleteBtn);
+        listEl.appendChild(div);
+    });
+}
+function exportData() {
+    const header = [
+        "Municipio", 
+        "Liderancas (Nome/Contato/Foto_Status)",
+        "Observacoes"
+    ].join(','); 
+    
+    let csvContent = header + "\n";
+    
+    const allCities = Object.keys(votosValidos).sort();
+
+    allCities.forEach(city => {
+        const leaders = carregarLiderancas(city)
+            .map(l => {
+                const fotoStatus = l.fotoBase64 ? '[Foto Salva - Base64]' : 'N/A';
+                return `${l.nome} (${l.contato}) (Foto: ${fotoStatus})`;
+            }) 
+            .join('; ');
+        
+        const obs = carregarObservacoes(city).map(o => o.text.replace(/[\n\r]/g, ' ')).join(' | '); 
+
+        const rowData = [
+            `"${city}"`, 
+            `"${leaders}"`, 
+            `"${obs}"`
+        ];
+        
+        csvContent += rowData.join(',') + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'liderancas_e_observacoes_rj.csv');
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    alert('Os dados de lideranças e observações foram exportados para um arquivo CSV. Verifique sua pasta de downloads.');
+}
+function initLegend() {
+  const div = document.getElementById('legend-control');
+  const grades = [0, 10000, 20000, 50000, 100000, 200000, 500000];
+  let html = '<strong>Votos válidos</strong><br>';
+  for (let i = 0; i < grades.length; i++) {
+    html += '<i style="background:' + getColor(grades[i] + 1) + '"></i> ' +
+            grades[i].toLocaleString('pt-BR') +
+            (grades[i + 1] ? '&ndash;' + grades[i + 1].toLocaleString('pt-BR') + '<br>' : '+');
+  }
+  div.innerHTML = html;
+}
+function selecionarCidade(nome, layer) {
+  cidadeSelecionada = nome;
+  layerSelecionada = layer;
+  layerRJ.eachLayer(l => {
+    const n = l.feature.properties.NM_MUN || l.feature.properties.name;
+    // Reseta o estilo de todas as camadas, exceto a clicada
+    if (l !== layer) {
+      const votos = votosValidos[n] || 0;
+      l.setStyle({ 
+          weight: 1, 
+          color: "#0047ab", 
+          fillColor: getColor(votos), 
+          fillOpacity: 0.8 
+      });
+    }
+  });
+
+  // Estilo para a camada CLICADA
+  layer.setStyle({ weight: 3, color: "#001f5c", fillOpacity: 1 });
+}
+function toggleDeputiesDisplay() {
+    deputadosVisible = !deputadosVisible;
+    if (deputadosVisible) {
+        cityInfoEl.style.display = 'block';
+        toggleBtn.textContent = 'Desligar';
+    } else {
+        cityInfoEl.style.display = 'none';
+        toggleBtn.textContent = 'Ligar';
+    }
+    if (cidadeSelecionada) {
+        updateSidebar(cidadeSelecionada, votosValidos[cidadeSelecionada] || 0);
+    } else {
+        restoreSidebarDefault();
+    }
+}
+// FUNÇÃO DE MINIMIZAR RESTAURADA
+function toggleCollapse(btn) {
+    const targetId = btn.getAttribute('data-target');
+    const targetContent = document.getElementById(targetId);
+    const state = btn.getAttribute('data-state');
+
+    if (!targetContent) return;
+
+    if (state === 'expanded') {
+        targetContent.classList.add('content-hidden');
+        btn.textContent = 'Expandir';
+        btn.setAttribute('data-state', 'collapsed');
+        btn.style.background = '#189918';
+    } else {
+        targetContent.classList.remove('content-hidden');
+        btn.textContent = 'Minimizar';
+        btn.setAttribute('data-state', 'expanded');
+        btn.style.background = '#0047ab';
+    }
+}
+// FIM FUNÇÃO MINIMIZAR
+
+// Event listeners para lideranças e observações (chamam funções definidas acima)
+document.getElementById('add-lideranca').addEventListener('click', async () => {
+    const nome = document.getElementById('lideranca-nome').value.trim();
+    const contato = document.getElementById('lideranca-contato').value.trim();
+    const fileInput = document.getElementById('lideranca-foto-file');
+    const city = cidadeSelecionada;
+    
+    if (!nome || !contato || !city) {
+      alert('Selecione uma cidade e preencha o Nome e o Contato.');
+      return;
+    }
+    
+    let fotoBase64 = null;
+    if (fileInput.files.length > 0) {
+        try {
+            fotoBase64 = await fileToBase64(fileInput.files[0]);
+        } catch (e) {
+            alert('Erro ao processar a imagem. Tente novamente.');
+            return;
+        }
+    }
+
+    const data = carregarLiderancas(city);
+    data.push({ nome, contato, fotoBase64 }); 
+    
+    salvarLiderancas(city, data);
+    document.getElementById('lideranca-nome').value = '';
+    document.getElementById('lideranca-contato').value = '';
+    fileInput.value = ''; 
+    
+    renderLiderancas(city);
+});
+document.getElementById('add-observacao').addEventListener('click', () => {
+    const text = document.getElementById('new-observacao-text').value.trim();
+    const city = cidadeSelecionada;
+    
+    if (!text || !city) {
+        alert('Selecione uma cidade e preencha o campo de observação.');
+        return;
+    }
+    
+    const data = carregarObservacoes(city);
+    data.push({ text: text, date: new Date().toISOString() });
+    salvarObservacoes(city, data);
+    
+    document.getElementById('new-observacao-text').value = '';
+    renderObservacoes(city);
+});
+document.getElementById('export-data-btn').addEventListener('click', exportData);
+if (toggleBtn) {
+    toggleBtn.addEventListener('click', toggleDeputiesDisplay);
+    toggleBtn.textContent = 'Desligar';
+}
+
+// ADICIONA LISTENER PARA OS BOTÕES DE MINIMIZAR RESTAURADO
+document.querySelectorAll('.collapse-btn').forEach(btn => {
+    btn.addEventListener('click', () => toggleCollapse(btn));
+});
+
+
+// =================================================================
+// 3. FUNÇÃO PRINCIPAL DE INICIALIZAÇÃO (Depende do DOM estar visível)
+// =================================================================
+function initializeMapAndApp() {
+    
+    /* ===== Inicializa o mapa SOMENTE AGORA (o container está visível) ===== */
+    map = L.map('map', {
+      zoomControl: true,
+      minZoom: 7,
+      maxZoom: 11,
+      attributionControl: false
+    }).setView([-22.5, -43.5], 7);
+    
+    // CORREÇÃO CRÍTICA: Informa ao Leaflet que o container mudou de tamanho.
+    map.invalidateSize(); 
+
+    initLegend();
+    restoreSidebarDefault();
+
+    /* ===== Carrega GeoJSON e desenha polígono + labels ===== */
+    const labelMarkers = [];
+    fetch("https://raw.githubusercontent.com/tbrugz/geodata-br/master/geojson/geojs-33-mun.json")
+      .then(r => r.json())
+      .then(data => {
+        
+        layerRJ = L.geoJSON(data, {
+          style: feature => {
+            const nome = feature.properties.NM_MUN || feature.properties.name;
+            // ATENÇÃO: Se votosValidos for undefined, o data.js não carregou
+            const votos = votosValidos[nome] || 0; 
+            return {
+              color: "#0047ab",
+              weight: 1,
+              fillColor: getColor(votos),
+              fillOpacity: 0.8
+            };
+          },
+          onEachFeature: (feature, layer) => {
+            const nome = feature.properties.NM_MUN || feature.properties.name || "Sem nome";
+            const votos = votosValidos[nome] || 0;
+
+            /* Cria marcador fixo com nome */
+            const center = layer.getBounds().getCenter();
+            const label = L.marker(center, {
+              icon: L.divIcon({
+                className: 'city-label',
+                html: nome,
+                iconSize: [120, 24],
+                iconAnchor: [60, 12]
+              }),
+              interactive: false
+            }).addTo(map);
+
+            labelMarkers.push({ nome, marker: label });
+
+            /* Tooltip dinâmica */
+            layer.bindTooltip(
+              `<b>${nome}</b><br>${fmt(votos)} votos válidos`,
+              { direction: "top", className: "city-tooltip", permanent: false }
+            );
+
+           /* Eventos hover, click e NOVO dblclick */
+            layer.on({
+              mouseover: e => {
+                const nome = e.target.feature.properties.NM_MUN || e.target.feature.properties.name;
+                const lbl = labelMarkers.find(l => l.nome === nome);
+                if (lbl && lbl.marker._icon) lbl.marker._icon.classList.add("highlight");
+                if (nome !== cidadeSelecionada) {
+                    e.target.setStyle({ weight: 2, color: "#001f5c", fillOpacity: 1 });
+                    updateSidebar(nome, votosValidos[nome] || 0);
+                }
+              },
+              mouseout: e => {
+                const nomeAtual = e.target.feature.properties.NM_MUN || e.target.feature.properties.name;
+                const lbl = labelMarkers.find(l => l.nome === nomeAtual);
+                if (lbl && lbl.marker._icon) lbl.marker._icon.classList.remove("highlight");
+                
+                if (nomeAtual !== cidadeSelecionada) {
+                  layerRJ.resetStyle(e.target);
+                  if (cidadeSelecionada) {
+                      updateSidebar(cidadeSelecionada, votosValidos[cidadeSelecionada] || 0); 
+                  } else {
+                      restoreSidebarDefault();
+                  }
+                }
+              },
+              click: e => {
+                const nome = e.target.feature.properties.NM_MUN || e.target.feature.properties.name || "Sem nome";
+                const votos = votosValidos[nome] || 0;
+                const centerPt = layer.getBounds().getCenter();
+                map.flyTo(centerPt, Math.min(map.getMaxZoom(), 10), { duration: 0.6 });
+                updateSidebar(nome, votos);
+                selecionarCidade(nome, layer);
+                document.getElementById('new-observacao-text').focus();
+              },
+              // Implementação do dblclick (USANDO A FUNÇÃO CORRIGIDA)
+              dblclick: e => {
+                  const nome = e.target.feature.properties.NM_MUN || e.target.feature.properties.name || "Sem nome";
+                  const tableHtml = createBairroTable(nome);
+                  
+                  // Centraliza o popup/tooltip no centro do polígono clicado e abre
+                  e.target.bindPopup(tableHtml, {
+                      maxWidth: 500,
+                      maxHeight: 350, 
+                      closeButton: true,
+                      className: 'bairro-popup'
+                  }).openPopup(e.latlng); // Abre o popup no local do clique duplo
+              }
+            });
+          }
+        }).addTo(map);
+
+        const bounds = layerRJ.getBounds();
+        map.fitBounds(bounds);
+        map.setMaxBounds(bounds.pad(0.2));
+
+        map.on('zoomend moveend', () => {
+          layerRJ.eachLayer(layer => {
+            const nome = layer.feature.properties.NM_MUN || layer.feature.properties.name;
+            const lblObj = labelMarkers.find(l => l.nome === nome);
+            if (lblObj) {
+              const c = layer.getBounds().getCenter();
+              lblObj.marker.setLatLng(c);
+            }
+          });
+        });
+      })
+      .catch(err => {
+        console.error("Erro ao carregar GeoJSON:", err);
+      });
+
+    // ===== Filtrar por região (Adiciona o listener após o mapa ser inicializado) =====
+    document.getElementById('regionSelect').addEventListener('change', (e) => {
+        const key = e.target.value;
+        // ATENÇÃO: Se regions for undefined, o data.js não carregou
+        const munNames = regions[key]; 
+        if (!layerRJ) return;
+
+        layerRJ.eachLayer(layer => {
+            const nome = layer.feature.properties.NM_MUN || layer.feature.properties.name;
+            const el = layer.getElement && layer.getElement();
+            if (!munNames || munNames.includes(nome)) {
+                layer.setStyle({ fillOpacity: 0.8, opacity: 1 });
+                if (el) el.style.pointerEvents = 'auto';
+            } else {
+                layer.setStyle({ fillOpacity: 0.12, opacity: 0.12 });
+                if (el) el.style.pointerEvents = 'none';
+            }
+        });
+
+        document.querySelectorAll('.city-label').forEach(el => {
+            const name = el.innerText && el.innerText.trim();
+            if (!munNames || munNames.includes(name)) el.style.opacity = 0.5;
+            else el.style.opacity = 0.15;
+        });
+
+        if (key === 'all') {
+            document.querySelectorAll('.city-label').forEach(el => el.style.opacity = 0.5);
+            layerRJ.eachLayer(layer => {
+                const elsv = layer.getElement && layer.getElement();
+                layer.setStyle({ fillOpacity: 0.8, opacity: 1 });
+                if (elsv) elsv.style.pointerEvents = 'auto';
+            });
+        }
+    });
+}
+
+// =================================================================
+// 4. LÓGICA DE INÍCIO DA PÁGINA (IIFE)
+// =================================================================
+(function() {
+    const contentWrapper = document.getElementById('content-wrapper');
+    const blocker = document.getElementById('blocker');
+    
+    // Tenta fazer o login
+    if (fazerLogin()) {
+        // 1. Se o login for bem-sucedido:
+        contentWrapper.style.display = 'block';
+        blocker.style.display = 'none';
+        
+        // 2. Chama a função que inicializa o mapa
+        initializeMapAndApp(); 
+        
+    } else {
+        // Se falhar:
+        blocker.innerHTML = "Acesso Negado. Recarregue a página para tentar novamente.";
+    }
+})();
+</script>
+
+</body>
+</html>
